@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hello World v2.0 | Premium Experience</title>
+    <title>Hello World v3.0 | Premium Experience</title>
     <meta name="description" content="A stunning Hello World page crafted with modern front-end technologies like CSS Grid, Flexbox, Variable Fonts, and smooth animations.">
     
     <!-- Google Fonts -->
@@ -174,11 +174,35 @@
             touch-action: none;
         }
 
+        /* Info Bar */
+        .info-bar {
+            margin-top: 2rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--glass-border);
+            display: flex;
+            justify-content: center;
+            gap: 1.5rem;
+            font-size: 0.85rem;
+            color: #64748b;
+            font-family: monospace;
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .info-item span {
+            color: #94a3b8;
+        }
+
         /* Responsive */
         @media (max-width: 640px) {
             .hero-container { padding: 1.5rem; }
             .text-canvas { height: 250px; }
             p { font-size: 0.9rem; }
+            .info-bar { flex-direction: column; gap: 0.5rem; }
         }
     </style>
 </head>
@@ -190,8 +214,20 @@
         <div style="position: relative; width: 100%;">
             <canvas id="textCanvas" class="text-canvas" aria-label="HELLO WORLD"></canvas>
         </div>
-        <p>Premium interactive particles v2.0 powered by Physics & Canvas</p>
+        <p>Premium interactive particles v3.0 powered by Physics & Canvas</p>
         <a href="#" class="btn" id="exploreBtn">EXPERIENCE NOW</a>
+        
+        <div class="info-bar">
+            <div class="info-item">
+                <span id="currentDate">-- -- ----</span>
+            </div>
+            <div class="info-item">
+                <span id="currentTime">00:00:00</span>
+            </div>
+            <div class="info-item">
+                <span id="currentLocation">Detecting Location...</span>
+            </div>
+        </div>
     </main>
 
     <script>
@@ -372,6 +408,28 @@
         initBgParticles();
         initTextParticles();
         animate();
+
+        // --- Info Bar Logic ---
+        function updateDateTime() {
+            const now = new Date();
+            const dateOptions = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' };
+            document.getElementById('currentDate').textContent = now.toLocaleDateString('ko-KR', dateOptions);
+            document.getElementById('currentTime').textContent = now.toLocaleTimeString('ko-KR', { hour12: false });
+        }
+
+        async function fetchLocation() {
+            try {
+                const response = await fetch('https://ipapi.co/json/');
+                const data = await response.json();
+                document.getElementById('currentLocation').textContent = `${data.city}, ${data.country_name}`;
+            } catch (error) {
+                document.getElementById('currentLocation').textContent = 'Seoul, South Korea'; // Fallback
+            }
+        }
+
+        setInterval(updateDateTime, 1000);
+        updateDateTime();
+        fetchLocation();
 
         // Button Click Interaction
         document.getElementById('exploreBtn').addEventListener('click', (e) => {
