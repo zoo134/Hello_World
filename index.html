@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hello World | Premium Experience</title>
+    <title>Hello World v2.0 | Premium Experience</title>
     <meta name="description" content="A stunning Hello World page crafted with modern front-end technologies like CSS Grid, Flexbox, Variable Fonts, and smooth animations.">
     
     <!-- Google Fonts -->
@@ -101,33 +101,6 @@
             opacity: 0.5;
         }
 
-        /* Typography */
-        h1 {
-            font-size: clamp(3rem, 10vw, 8rem);
-            font-weight: 900;
-            letter-spacing: -0.05em;
-            margin-bottom: 0.5rem;
-            background: linear-gradient(to right, #fff, #a5b4fc, #c084fc);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            position: relative;
-            animation: text-reveal 1.5s cubic-bezier(0.77, 0, 0.175, 1) forwards;
-        }
-
-        .glow-text {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(to right, #fff, #a5b4fc, #c084fc);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            filter: blur(20px);
-            opacity: 0.3;
-            z-index: -1;
-            animation: pulse-glow 3s infinite alternate;
-        }
 
         p {
             font-size: 1.25rem;
@@ -193,10 +166,19 @@
             to { transform: scale(1.05); opacity: 0.5; }
         }
 
+        /* Interactive Canvas */
+        .text-canvas {
+            width: 100%;
+            height: 400px;
+            cursor: pointer;
+            touch-action: none;
+        }
+
         /* Responsive */
         @media (max-width: 640px) {
-            .hero-container { padding: 2rem; }
-            p { font-size: 1rem; }
+            .hero-container { padding: 1.5rem; }
+            .text-canvas { height: 250px; }
+            p { font-size: 0.9rem; }
         }
     </style>
 </head>
@@ -205,21 +187,26 @@
     <canvas id="particles" class="particles"></canvas>
 
     <main class="hero-container" id="hero">
-        <div style="position: relative; display: inline-block;">
-            <h1>HELLO WORLD</h1>
-            <div class="glow-text">HELLO WORLD</div>
+        <div style="position: relative; width: 100%;">
+            <canvas id="textCanvas" class="text-canvas" aria-label="HELLO WORLD"></canvas>
         </div>
-        <p>Premium aesthetics powered by modern CSS & JS</p>
+        <p>Premium interactive particles v2.0 powered by Physics & Canvas</p>
         <a href="#" class="btn" id="exploreBtn">EXPERIENCE NOW</a>
     </main>
 
     <script>
-        // Particle System
+        // --- Core Variables ---
         const canvas = document.getElementById('particles');
         const ctx = canvas.getContext('2d');
+        const textCanvas = document.getElementById('textCanvas');
+        const tctx = textCanvas.getContext('2d', { willReadFrequently: true });
+        
         let particles = [];
+        let textParticles = [];
+        let mouse = { x: 0, y: 0, radius: 100, isDown: false };
 
-        function initParticles() {
+        // --- Background Particle System ---
+        function initBgParticles() {
             canvas.width = window.innerWidth;
             canvas.height = window.innerHeight;
             particles = [];
@@ -230,52 +217,166 @@
                     size: Math.random() * 2 + 1,
                     speedX: Math.random() * 0.5 - 0.25,
                     speedY: Math.random() * 0.5 - 0.25,
-                    opacity: Math.random() * 0.5
+                    opacity: Math.random() * 0.3
                 });
             }
         }
 
-        function animateParticles() {
+        // --- Interactive Text Particle System ---
+        class Particle {
+            constructor(x, y, color) {
+                this.x = Math.random() * textCanvas.width;
+                this.y = Math.random() * textCanvas.height;
+                this.baseX = x;
+                this.baseY = y;
+                this.color = color;
+                this.size = 2;
+                this.density = (Math.random() * 30) + 1;
+                this.vx = 0;
+                this.vy = 0;
+            }
+
+            draw() {
+                tctx.fillStyle = this.color;
+                tctx.beginPath();
+                tctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                tctx.fill();
+            }
+
+            update() {
+                // Return to base position (Spring Physics)
+                let dx = this.baseX - this.x;
+                let dy = this.baseY - this.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+                let forceDirectionX = dx / distance;
+                let forceDirectionY = dy / distance;
+                
+                // If clicked, explode!
+                if (mouse.isDown) {
+                    let mdx = mouse.tx - this.x;
+                    let mdy = mouse.ty - this.y;
+                    let mdist = Math.sqrt(mdx * mdx + mdy * mdy);
+                    if (mdist < 150) {
+                        this.vx -= mdx / mdist * 20;
+                        this.vy -= mdy / mdist * 20;
+                    }
+                }
+
+                // Hover Interaction
+                let mdx = mouse.tx - this.x;
+                let mdy = mouse.ty - this.y;
+                let mdist = Math.sqrt(mdx * mdx + mdy * mdy);
+                if (mdist < mouse.radius) {
+                    let force = (mouse.radius - mdist) / mouse.radius;
+                    this.vx -= mdx / mdist * force * 5;
+                    this.vy -= mdy / mdist * force * 5;
+                }
+
+                let maxVelocity = 15;
+                let force = distance / 10;
+                
+                this.vx += forceDirectionX * force;
+                this.vy += forceDirectionY * force;
+                
+                this.vx *= 0.8; // Friction
+                this.vy *= 0.8;
+
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+        }
+
+        function initTextParticles() {
+            textCanvas.width = textCanvas.offsetWidth;
+            textCanvas.height = textCanvas.offsetHeight;
+            
+            // Draw text to hidden buffer
+            tctx.fillStyle = 'white';
+            const fontSize = Math.min(textCanvas.width / 8, 80);
+            tctx.font = `900 ${fontSize}px Outfit`;
+            tctx.textAlign = 'center';
+            tctx.textBaseline = 'middle';
+            tctx.fillText('HELLO WORLD', textCanvas.width / 2, textCanvas.height / 2);
+            
+            const pixels = tctx.getImageData(0, 0, textCanvas.width, textCanvas.height).data;
+            textParticles = [];
+            
+            const gap = 4;
+            for (let y = 0; y < textCanvas.height; y += gap) {
+                for (let x = 0; x < textCanvas.width; x += gap) {
+                    const index = (y * textCanvas.width + x) * 4;
+                    const alpha = pixels[index + 3];
+                    if (alpha > 128) {
+                        // Color based on position
+                        const r = 99 + (x / textCanvas.width) * 100;
+                        const g = 102 + (y / textCanvas.height) * 50;
+                        const b = 241;
+                        textParticles.push(new Particle(x, y, `rgb(${r},${g},${b})`));
+                    }
+                }
+            }
+        }
+
+        function animate() {
+            // Background
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             particles.forEach(p => {
                 p.x += p.speedX;
                 p.y += p.speedY;
-
                 if (p.x < 0) p.x = canvas.width;
                 if (p.x > canvas.width) p.x = 0;
                 if (p.y < 0) p.y = canvas.height;
                 if (p.y > canvas.height) p.y = 0;
-
                 ctx.fillStyle = `rgba(255, 255, 255, ${p.opacity})`;
                 ctx.beginPath();
                 ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
                 ctx.fill();
             });
-            requestAnimationFrame(animateParticles);
+
+            // Interactive Text
+            tctx.clearRect(0, 0, textCanvas.width, textCanvas.height);
+            textParticles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+
+            requestAnimationFrame(animate);
         }
 
-        // Mouse Parallax Effect
+        // --- Interaction & Events ---
         const hero = document.getElementById('hero');
-        document.addEventListener('mousemove', (e) => {
+        window.addEventListener('mousemove', (e) => {
+            // 3D Tilt
             const xAxis = (window.innerWidth / 2 - e.pageX) / 25;
             const yAxis = (window.innerHeight / 2 - e.pageY) / 25;
             hero.style.transform = `rotateY(${xAxis}deg) rotateX(${yAxis}deg)`;
+
+            // Canvas Mouse Pos
+            const rect = textCanvas.getBoundingClientRect();
+            mouse.tx = e.clientX - rect.left;
+            mouse.ty = e.clientY - rect.top;
         });
 
-        // Reset on mouse leave
-        document.addEventListener('mouseleave', () => {
+        window.addEventListener('mousedown', () => mouse.isDown = true);
+        window.addEventListener('mouseup', () => mouse.isDown = false);
+        window.addEventListener('mouseleave', () => {
             hero.style.transform = 'rotateY(0deg) rotateX(0deg)';
         });
 
-        // Event Listeners
-        window.addEventListener('resize', initParticles);
-        initParticles();
-        animateParticles();
+        window.addEventListener('resize', () => {
+            initBgParticles();
+            initTextParticles();
+        });
+
+        // Initialize
+        initBgParticles();
+        initTextParticles();
+        animate();
 
         // Button Click Interaction
         document.getElementById('exploreBtn').addEventListener('click', (e) => {
             e.preventDefault();
-            alert('Welcome to the future of web design! 🚀');
+            alert('Welcome to the interactive future! 🚀');
         });
     </script>
 </body>
